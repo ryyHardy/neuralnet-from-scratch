@@ -1,13 +1,12 @@
 import numpy as np
-from numpy.typing import NDArray
 
 from activations import ActivationFunction
 from costs import CostFunction
 
 
 class Layer:
-    weights: NDArray[np.float32]
-    biases: NDArray[np.float32]
+    weights: np.ndarray
+    biases: np.ndarray
 
     def __init__(self, input_size: int, output_size: int):
         if input_size < 1:
@@ -20,7 +19,7 @@ class Layer:
         )
         self.biases = np.zeros((output_size, 1), dtype=np.float32)
 
-    def feed_forward(self, x: NDArray[np.float32]) -> NDArray[np.float32]:
+    def feed_forward(self, x: np.ndarray) -> np.ndarray:
         if x.shape[0] != self.weights.shape[1]:
             raise ValueError(
                 f"Expected input of shape ({self.weights.shape[1]},), got {x.shape}"
@@ -49,11 +48,9 @@ class NeuralNetwork:
         except ValueError as e:
             raise ValueError("Error occurred while initializing layers:", e)
 
-    def forward_prop(
-        self, x: NDArray[np.float32]
-    ) -> tuple[list[NDArray[np.float32]], list[NDArray[np.float32]]]:
+    def forward_prop(self, x: np.ndarray) -> tuple[list[np.ndarray], list[np.ndarray]]:
         activations = [x]
-        pre_activations: list[NDArray[np.float32]] = []
+        pre_activations: list[np.ndarray] = []
         for layer in self.layers:
             pre = layer.feed_forward(activations[-1])  # z = Wx + b (pre-activation)
             act = self.activation.regular(pre)  # a = activation(z)
@@ -62,9 +59,7 @@ class NeuralNetwork:
         # Return both activated and non-activated outputs so backprop can use them later
         return activations, pre_activations
 
-    def back_prop(
-        self, x: NDArray[np.float32], expected: NDArray[np.float32], cost: CostFunction
-    ):
+    def back_prop(self, x: np.ndarray, expected: np.ndarray, cost: CostFunction):
         activations, pre_activations = self.forward_prop(x)
 
         # Storage for weight and bias gradients
@@ -92,10 +87,41 @@ class NeuralNetwork:
 
     def update_params(
         self,
-        w_grads: list[NDArray[np.float32]],
-        b_grads: list[NDArray[np.float32]],
-        learn_rate: np.float32,
+        w_grads: list[np.ndarray],
+        b_grads: list[np.ndarray],
+        learn_rate: float,
     ):
         for i, layer in enumerate(self.layers):
             layer.weights -= learn_rate * w_grads[i]
             layer.biases -= learn_rate * b_grads[i]
+
+    def train(
+        self,
+        X: np.ndarray,
+        Y: np.ndarray,
+        cost: CostFunction,
+        learn_rate: float = 0.1,
+        epochs: int = 1000,
+    ):
+        losses: list[float] = []
+        for epoch in range(epochs):
+            total_loss = 0.0
+
+            for x, y in zip(X, Y):
+                x_reshaped = x.reshape(-1, 1)
+                w_grads, b_grads = self.back_prop(x_reshaped, y, cost)
+                self.update_params(w_grads, b_grads, learn_rate)
+                predicted, _ = self.forward_prop(x_reshaped)
+                total_loss += cost.regular(predicted[-1], y.reshape(-1, 1))
+
+            avg_loss = total_loss / len(X)
+            losses.append(avg_loss)
+
+            if epoch % 100 == 0:
+                print(f"Epoch {epoch}, Loss: {avg_loss:.4f}")
+
+        return losses
+
+    def predict(self, x: np.ndarray) -> np.ndarray:
+        activations, _ = self.forward_prop(x.reshape(-1, 1))
+        return activations[-1]
