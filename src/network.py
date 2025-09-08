@@ -15,7 +15,7 @@ class Layer:
             raise ValueError("Layer output size must be a positive integer")
 
         self.weights = (
-            np.random.normal(size=(output_size, input_size)).astype(np.float32) * 0.01
+            np.random.normal(size=(output_size, input_size)).astype(np.float32) * 0.1
         )
         self.biases = np.zeros((output_size, 1), dtype=np.float32)
 
